@@ -1,0 +1,6 @@
+Name,Company,Phone,Email,City,Industry,Source,Notes
+Asha Krishnan,Asha Home Foods,9000002201,asha.home@example.com,Mylapore,food,Meta Ads,Asked about appointment booking
+Ravi Subramanian,Subramanian Fasteners,9000002202,ravi.fasteners@example.com,Ambattur,manufacturing,IndiaMART,Distributor catalogue
+Divya Menon,Marina Spice Traders,9000001001,divya.menon@example.com,Royapuram,retail,csv,Duplicate of a lead already on the desk
+,Missing Name Co,9000002203,missing@example.com,Chennai,retail,csv,Should be rejected
+Meera Iyer,Iyer Dental Care,9000002204,meera.dental@example.com,Adyar,healthcare,website,Wants WhatsApp booking

@@ -1,0 +1,14 @@
+node_modules
+data/db.json
+data/*.lock
+data/*.tmp
+.env*
+!.env.example
+.eve
+.vercel
+.next
+.output
+.nitro
+dist
+.DS_Store
+*.tsbuildinfo
