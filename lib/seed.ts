@@ -1,7 +1,34 @@
 import { cloneConfig } from "./config";
-import { hashPassword } from "./password";
 import { applyScore } from "./scoring";
 import type { DB, Lead, OutboundMessage } from "./types";
+
+export function createEmpty(): DB {
+  return {
+    schemaVersion: 1,
+    tenants: [{ id: "actionpackd", demoOffsetMs: 0, logoDataUrl: "", config: cloneConfig() }],
+    users: [],
+    sessions: [],
+    leads: [],
+    sequences: [],
+    enrollments: [],
+    messages: [],
+    approvals: [],
+    plans: [],
+    events: [],
+    deals: [],
+    expenses: [],
+    targets: [],
+    decisions: [],
+    renewals: [],
+    quotes: [],
+    campaigns: [],
+    reports: [],
+    ingest: [],
+    sheets: [],
+    google: [],
+    oauthStates: [],
+  };
+}
 
 function isoDays(days: number, hour = 11): string {
   const date = new Date();
@@ -129,7 +156,7 @@ export function createSeed(): DB {
         name: "Priya Raman",
         email: "admin@example.com",
         role: "admin",
-        passwordHash: hashPassword("demo-admin"),
+        passwordHash: "not-a-login",
       },
       {
         id: salesId,
@@ -137,7 +164,7 @@ export function createSeed(): DB {
         name: "Arjun Menon",
         email: "sales@example.com",
         role: "sales",
-        passwordHash: hashPassword("demo-sales"),
+        passwordHash: "not-a-login",
       },
     ],
     sessions: [],

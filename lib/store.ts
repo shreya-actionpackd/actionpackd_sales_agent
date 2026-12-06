@@ -1,7 +1,7 @@
 import { mkdir, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createSeed } from "./seed";
+import { createEmpty, createSeed } from "./seed";
 import type { DB } from "./types";
 
 export const SCHEMA_VERSION = 1;
@@ -50,10 +50,16 @@ async function load(): Promise<DB> {
   try {
     const raw = await readFile(dbPath(), "utf8");
     const parsed = JSON.parse(raw) as DB;
-    if (parsed.schemaVersion !== SCHEMA_VERSION) return createSeed();
+    if (parsed.schemaVersion !== SCHEMA_VERSION) {
+      const fresh = createEmpty();
+      await save(fresh);
+      return fresh;
+    }
     return parsed;
   } catch {
-    return createSeed();
+    const fresh = createEmpty();
+    await save(fresh);
+    return fresh;
   }
 }
 
@@ -78,6 +84,14 @@ export async function updateDb<T>(fn: (db: DB) => T | Promise<T>): Promise<T> {
 }
 
 export async function resetDb(): Promise<DB> {
+  return withLock(async () => {
+    const db = createEmpty();
+    await save(db);
+    return db;
+  });
+}
+
+export async function seedDemo(): Promise<DB> {
   return withLock(async () => {
     const db = createSeed();
     await save(db);

@@ -19,6 +19,8 @@ export function LeadsView({
   const [query, setQuery] = useState("");
   const [hotOnly, setHotOnly] = useState(false);
   const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [view, setView] = useState<"list" | "board">("list");
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<string[][]>([]);
   const [mapping, setMapping] = useState<Partial<Record<LeadField, string>>>({});
@@ -41,6 +43,7 @@ export function LeadsView({
     setHeaders(head ?? []);
     setRows(rest);
     setMapping(suggestMapping(head ?? []));
+    setStep(2);
     setMessage("");
   }
 
@@ -85,8 +88,8 @@ export function LeadsView({
           >
             Mirror to Sheets
           </button>
-          <button className="primary" type="button" onClick={() => setOpen(true)}>
-            Upload CSV
+          <button className="primary" type="button" onClick={() => { setOpen(true); setStep(1); }}>
+            Import leads
           </button>
         </div>
       </div>
@@ -99,6 +102,8 @@ export function LeadsView({
         <button className={hotOnly ? "chip on" : "chip"} type="button" onClick={() => setHotOnly((value) => !value)}>
           Hot only
         </button>
+        <button className={view === "list" ? "chip on" : "chip"} type="button" onClick={() => setView("list")}>List</button>
+        <button className={view === "board" ? "chip on" : "chip"} type="button" onClick={() => setView("board")} title="One column per stage">Board</button>
       </div>
       <div className="chips" style={{ marginBottom: 14 }}>
         <button className={stage === "all" ? "chip on" : "chip"} type="button" onClick={() => setStage("all")}>
@@ -110,6 +115,18 @@ export function LeadsView({
           </button>
         ))}
       </div>
+      {view === "board" ? (
+        <div className="grid" style={{ gridTemplateColumns: "repeat(7, minmax(140px, 1fr))", overflowX: "auto" }}>
+          {STAGES.map((item) => (
+            <div key={item} className="card">
+              <strong>{STAGE_LABEL[item]}</strong>
+              {visible.filter((lead) => lead.stage === item).map((lead) => (
+                <p key={lead.id}><Link href={`/leads/${lead.id}`}>{lead.company}</Link><span className="label"> · {lead.score}</span></p>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : (
       <div className="card" style={{ overflowX: "auto" }}>
         <table>
           <thead>
@@ -145,47 +162,51 @@ export function LeadsView({
           </tbody>
         </table>
       </div>
+      )}
       {open ? (
         <div className="drawer" role="dialog" aria-modal="true" aria-label="Import leads">
           <section>
             <div className="spread">
-              <h2>Map columns</h2>
-              <button className="ghost" type="button" onClick={() => setOpen(false)}>
-                Close
-              </button>
+              <h2>Import leads</h2>
+              <button className="ghost" type="button" onClick={() => setOpen(false)}>Close</button>
             </div>
-            <p className="lede">Duplicates match on phone or email and are skipped. The demo file includes one duplicate of Marina Spice Traders.</p>
-            <label className="field">
-              CSV file
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void onFile(file);
-                }}
-              />
-            </label>
-            {headers.length > 0 ? (
-              <div className="grid" style={{ marginTop: 12 }}>
+            <p className="label">Step {step} of 3 · {step === 1 ? "Upload" : step === 2 ? "Map columns" : "Preview"}</p>
+            {step === 1 ? (
+              <>
+                <p>Choose a CSV. A sample file is linked as Demo CSV. Duplicates match on phone or email and are skipped.</p>
+                <label className="field">
+                  CSV file
+                  <input type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) void onFile(file); }} />
+                </label>
+              </>
+            ) : null}
+            {step === 2 ? (
+              <div className="grid">
                 {LEAD_FIELDS.map((field) => (
                   <label key={field} className="field">
                     {field}
                     <select value={mapping[field] ?? ""} onChange={(event) => setMapping((current) => ({ ...current, [field]: event.target.value }))}>
                       <option value="">Ignore</option>
-                      {headers.map((header) => (
-                        <option key={header} value={header}>
-                          {header}
-                        </option>
-                      ))}
+                      {headers.map((header) => <option key={header} value={header}>{header}</option>)}
                     </select>
                   </label>
                 ))}
-                <p className="label">{rows.length} data rows</p>
-                <button className="primary" type="button" disabled={busy} onClick={() => void importRows()}>
-                  {busy ? "Importing…" : "Import"}
-                </button>
+                <button className="primary" type="button" onClick={() => setStep(3)}>Review {rows.length} rows</button>
               </div>
+            ) : null}
+            {step === 3 ? (
+              <>
+                <p className="label">First rows after mapping. Nothing is saved until you import.</p>
+                <table>
+                  <thead><tr>{LEAD_FIELDS.map((field) => <th key={field}>{field}</th>)}</tr></thead>
+                  <tbody>
+                    {mapRows(headers, rows, mapping).slice(0, 5).map((row, index) => (
+                      <tr key={index}>{LEAD_FIELDS.map((field) => <td key={field}>{row[field]}</td>)}</tr>
+                    ))}
+                  </tbody>
+                </table>
+                <button className="primary" type="button" disabled={busy} onClick={() => void importRows()}>{busy ? "Importing…" : "Import"}</button>
+              </>
             ) : null}
             {message ? <p>{message}</p> : null}
           </section>

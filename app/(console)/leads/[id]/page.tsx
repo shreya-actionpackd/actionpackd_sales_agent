@@ -110,7 +110,8 @@ export default function LeadDetailPage() {
           </div>
         </article>
         <article className="card">
-          <h2>Notes</h2>
+          <h2>Timeline</h2>
+          <p className="label">Notes and messages, newest last.</p>
           {lead.notes.map((item) => (
             <p key={item.id}>
               <strong>{item.author}</strong>

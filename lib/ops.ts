@@ -563,7 +563,8 @@ export async function savePlan(actor: PublicUser, source: "rules" | "agent", ite
     const now = tenantNow(db, actor.tenantId);
     const date = dayKey(now);
     const suggestion = approachList(db, actor.tenantId, config, now);
-    const chosen = (items && items.length > 0 ? items : suggestion).slice(0, config.limits.dailyApproach).map((item) => {
+    const sourceItems = items === undefined ? suggestion : items;
+    const chosen = sourceItems.slice(0, config.limits.dailyApproach).map((item) => {
       const lead = db.leads.find((row) => row.id === item.leadId && row.tenantId === actor.tenantId);
       if (!lead) throw new OpsError(`Unknown lead ${item.leadId}`);
       if (!productById(config, item.productId)) throw new OpsError(`Unknown product ${item.productId}`);

@@ -15,6 +15,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
+    "seed": "tsx scripts/seed.ts",
     "eval": "eve eval",
     "deploy": "eve deploy"
   },
@@ -22,6 +23,8 @@
     "@ai-sdk/openai-compatible": "^3.0.100",
     "@vercel/connect": "2.9.2",
     "ai": "^7.0.172",
+    "better-auth": "^1.7.29",
+    "better-sqlite3": "^13.2.0",
     "eve": "^1.9.0",
     "next": "^16.5.0",
     "nodemailer": "^10.6.4",
@@ -30,6 +33,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "26.x",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.3",

@@ -15,46 +15,41 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000 and create an account. There is no demo password.
 
-| | |
-| --- | --- |
-| Admin | `admin@example.com` / `demo-admin` |
-| Sales | `sales@example.com` / `demo-sales` |
+## Accounts
 
-The first launch writes fictional Chennai companies to `data/db.json`. They are sample data, not customers.
+Sign-up asks for a name, work email, and a password of at least 8 characters. Better Auth hashes the password and stores the account in `data/auth.sqlite`. A one-time verification link is sent and expires after one hour. Sign-in stays closed until that link is opened. Forgot password sends another one-time link.
 
-## Try outreach with the demo CSV
+`ALLOWED_EMAIL_DOMAINS` (comma-separated) rejects other domains. `INVITE_ONLY=true` also requires an admin invite. An invite can admit an address outside the list. The first verified person becomes admin. Admins invite teammates and set admin or sales from Settings.
 
-1. Sign in and open **Leads**.
-2. Download **Demo CSV**, choose **Upload CSV**, confirm the column mapping, and import. One row is a duplicate of Marina Spice Traders and is skipped. One row has no name and is rejected.
-3. Open a new lead and enroll it in **Email founder note** (the first step is not sensitive) or **WhatsApp first conversation** (the first step waits for approval).
-4. Open **Sequences**. Approve the waiting WhatsApp if you want it logged. Click **Run due steps**.
-5. The send log shows **Test mode**. Nothing left the machine.
-6. On the lead, **Log a reply** or **Opt out**, then run due steps again. That enrollment stops and no further message is logged.
+Verification and reset mail use Resend when `RESEND_API_KEY` and `EMAIL_FROM` are set, otherwise SMTP or Gmail. With none of those, and only outside production, the link is printed in the server log and shown on the verify screen as **Open verification link**. That is the real token URL. The account is not verified until it is opened. Production never shows the link.
 
-**Advance demo clock 1 day** makes the day-1 / day-3 / day-7 steps due without waiting. In production, `agent/schedules/outreach_runner.ts` processes due steps every 15 minutes. `next dev` does not fire eve cron; `eve start` and a Vercel deploy do. The Sequences button is the local control.
+```bash
+npm run seed
+```
+
+loads fictional Chennai companies into `data/db.json`. It does not create a login.
+
+## Daily loop
+
+Today is the home screen: who to contact, with approve, edit, or skip, plus replies, meetings, and renewals. Leads has a 3-step CSV import (upload, map, preview) and a pipeline board. Outreach is pick people, pick a sequence, start. Money holds results, pricing, and the estimator. A short setup checklist sits on Today until leads, email, calendar, a sequence, and a target exist.
+
+`next dev` does not fire eve cron. Due outreach still runs from Outreach, and `eve start` or a Vercel deploy runs the 15-minute schedule.
 
 ## Screens
 
 | Route | What it is |
 | --- | --- |
-| `/` | Dashboard: reached, replies, pipeline, revenue vs target |
-| `/today` | Who to approach, and which catalogue product to pitch |
-| `/leads` | Pipeline, scores, CSV import, Sheets mirror |
-| `/sequences` | WhatsApp and email sequences, approvals, test-mode log |
-| `/calendar` | Month view, reminders, booking link, Google when connected |
+| `/` | Today |
+| `/leads` | List, board, and CSV import |
+| `/outreach` | Sequence builder and approvals |
+| `/calendar` | Month view and booking link |
+| `/money` | Results, pricing, estimator |
+| `/assistant` | Eve sales agent |
+| `/settings` | Team and integrations |
 | `/book/actionpackd` | Public booking link |
-| `/tracker` | Targets, margins, side expenses, financial decisions |
-| `/pricing` | Renewals, message margin, package builder across 7 layers |
-| `/estimator` | Hours, infra, and API cost into a price, margin, and timeline |
-| `/quotes` | Quote, sandbox payment, unpaid follow-up |
-| `/campaigns` | Win-back and upsell for quiet customers |
-| `/reports` | Weekly reached / replies / meetings / revenue vs target |
-| `/ingest` | Meta, IndiaMART, Justdial, and website samples |
 | `/capture` | Public website form |
-| `/agent` | Chat with the eve sales agent |
-| `/settings` | White-label (admin) |
 
 Layer 7 is not a SKU. It is the guardrails on every package: opt-outs, per-channel rate limits, and pause-for-approval.
 
@@ -64,7 +59,12 @@ See `.env.example`. Empty means test mode.
 
 | Variable | Turns on |
 | --- | --- |
-| `OPENROUTER_API_KEY` | The agent. Without it, `/agent` shows **AI not connected**. Rules still rank today and file the weekly numbers. |
+| `BETTER_AUTH_SECRET` | Signs sessions and email tokens. Required in production. |
+| `BETTER_AUTH_URL` | Public origin, such as `http://localhost:3000`. |
+| `ALLOWED_EMAIL_DOMAINS` | Comma-separated domains that may sign up. |
+| `INVITE_ONLY` | `true` requires an admin invite. |
+| `RESEND_API_KEY` and `EMAIL_FROM` | Verification and reset email via Resend. |
+| `OPENROUTER_API_KEY` | The assistant. Without it, Assistant shows **AI not connected**. |
 | `OPENROUTER_MODEL` | Any OpenRouter model id. Default `openai/gpt-4.1-mini`. |
 | `OPENROUTER_CONTEXT_TOKENS` | Context window for compaction. Default `128000`. |
 | `REACH_API_KEY` and `REACH_API_BASE_URL` | Live WhatsApp. Both are required. |

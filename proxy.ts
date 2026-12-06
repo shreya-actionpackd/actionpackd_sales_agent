@@ -1,13 +1,27 @@
+import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATH = [/^\/login$/, /^\/book(\/|$)/, /^\/capture$/, /^\/api\/auth\/login$/, /^\/api\/brand/, /^\/api\/book/, /^\/api\/ingest\//];
+const PUBLIC_PATH = [
+  /^\/login$/,
+  /^\/signup$/,
+  /^\/forgot$/,
+  /^\/reset-password(\/|$)/,
+  /^\/verify-email$/,
+  /^\/book(\/|$)/,
+  /^\/capture$/,
+  /^\/api\/auth(\/|$)/,
+  /^\/api\/dev\/mailbox$/,
+  /^\/api\/brand/,
+  /^\/api\/book/,
+  /^\/api\/ingest\//,
+];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (pathname.startsWith("/_next") || pathname.startsWith("/eve") || pathname.startsWith("/_eve")) return NextResponse.next();
-  const token = request.cookies.get("aps_session")?.value;
   const open = PUBLIC_PATH.some((pattern) => pattern.test(pathname));
-  if (!token && !open) {
+  const session = getSessionCookie(request);
+  if (!session && !open) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Sign in required." }, { status: 401, headers: { "cache-control": "no-store" } });
     }
@@ -16,7 +30,7 @@ export function proxy(request: NextRequest) {
     url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
   }
-  if (token && pathname === "/login") {
+  if (session && (pathname === "/login" || pathname === "/signup")) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = "";

@@ -1,12 +1,32 @@
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE, userFromToken } from "../auth";
+import { auth, ensureAuthReady, type AuthUser } from "../auth";
 import { OpsError } from "../ops";
 import type { PublicUser } from "../types";
 
-export async function currentUser(): Promise<PublicUser | null> {
-  const jar = await cookies();
-  return userFromToken(jar.get(SESSION_COOKIE)?.value);
+function asPublic(user: {
+  id: string;
+  name: string;
+  email: string;
+  role?: string | null;
+  tenantId?: string | null;
+  emailVerified: boolean;
+}): PublicUser & { emailVerified: boolean } {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role === "admin" ? "admin" : "sales",
+    tenantId: user.tenantId || "actionpackd",
+    emailVerified: user.emailVerified,
+  };
+}
+
+export async function currentUser(): Promise<(PublicUser & { emailVerified: boolean }) | null> {
+  await ensureAuthReady();
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user.emailVerified) return null;
+  return asPublic(session.user);
 }
 
 export async function requireUser(): Promise<PublicUser> {
@@ -18,6 +38,12 @@ export async function requireUser(): Promise<PublicUser> {
 export async function requireApiUser(): Promise<PublicUser> {
   const user = await currentUser();
   if (!user) throw new OpsError("Sign in required.", 401);
+  return user;
+}
+
+export async function requireAdmin(): Promise<PublicUser> {
+  const user = await requireApiUser();
+  if (user.role !== "admin") throw new OpsError("An admin has to do that.", 403);
   return user;
 }
 
@@ -34,3 +60,5 @@ export async function handle(fn: () => Promise<unknown>) {
     return json({ error: "Something went wrong." }, 500);
   }
 }
+
+void 0 as unknown as AuthUser;

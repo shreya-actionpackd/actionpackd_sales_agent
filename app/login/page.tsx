@@ -1,29 +1,31 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { authClient } from "@/lib/auth-client";
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const [email, setEmail] = useState("admin@example.com");
-  const [password, setPassword] = useState("demo-admin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const verified = params.get("verified") === "1";
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
-    const response = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    const body = (await response.json()) as { error?: string };
+    const result = await authClient.signIn.email({ email, password, callbackURL: params.get("next") || "/" });
     setBusy(false);
-    if (!response.ok) {
-      setError(body.error || "Sign-in failed.");
+    if (result.error) {
+      if (result.error.code === "EMAIL_NOT_VERIFIED") {
+        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+        return;
+      }
+      setError(result.error.message || "Those details were not recognised.");
       return;
     }
     router.push(params.get("next") || "/");
@@ -39,21 +41,19 @@ function LoginForm() {
         </div>
         <div>
           <p style={{ fontFamily: "var(--display)", fontSize: 48, lineHeight: 1.05, margin: 0 }}>
-            The sales desk,
+            What to do
             <br />
-            while the team is in meetings.
+            today.
           </p>
           <p style={{ color: "#b7aea3", maxWidth: 460 }}>
-            Leads, sequences, renewals, and a durable agent. Demo data is fictional. Messages stay on this machine until Reach and email are configured.
+            One list: who to contact, what to send, and what is waiting. Messages stay in test mode until Reach or email is connected.
           </p>
         </div>
       </div>
       <div className="login-card">
-        <p className="label">Internal</p>
+        <p className="label">Team</p>
         <h1>Sign in</h1>
-        <p className="lede" style={{ color: "#b7aea3" }}>
-          Admin sees white-label settings. Sales sees the book. Both roles are scoped to the tenant.
-        </p>
+        {verified ? <p className="pill good">Email verified. You can sign in.</p> : null}
         <form onSubmit={(event) => void submit(event)}>
           <label className="field">
             Email
@@ -65,17 +65,13 @@ function LoginForm() {
           </label>
           {error ? <p className="error">{error}</p> : null}
           <button className="primary" type="submit" disabled={busy}>
-            {busy ? "Signing in…" : "Enter the desk"}
+            {busy ? "Signing in…" : "Sign in"}
           </button>
         </form>
-        <div className="demo-accounts">
-          <button type="button" className="ghost" onClick={() => { setEmail("admin@example.com"); setPassword("demo-admin"); }}>
-            Admin · admin@example.com
-          </button>
-          <button type="button" className="ghost" onClick={() => { setEmail("sales@example.com"); setPassword("demo-sales"); }}>
-            Sales · sales@example.com
-          </button>
-        </div>
+        <p className="row" style={{ marginTop: 16 }}>
+          <Link href="/signup">Create an account</Link>
+          <Link href="/forgot">Forgot password</Link>
+        </p>
       </div>
     </div>
   );

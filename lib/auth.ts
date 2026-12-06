@@ -1,56 +1,138 @@
-import { hashToken, newId, newToken, verifyPassword } from "./password";
-import { readDb, updateDb } from "./store";
-import type { PublicUser } from "./types";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { nextCookies } from "better-auth/next-js";
+import Database from "better-sqlite3";
+import { sendAuthEmail } from "./auth-mail";
+import { allowedDomains, inviteOnly, signupDecision } from "./auth-policy";
+import { hasOpenInvite, takeInviteRole } from "./invites";
 
-const FOURTEEN_DAYS = 14 * 24 * 3600 * 1000;
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export function toPublicUser(user: { id: string; tenantId: string; name: string; email: string; role: PublicUser["role"] }): PublicUser {
-  return { id: user.id, tenantId: user.tenantId, name: user.name, email: user.email, role: user.role };
+export function authDatabasePath(): string {
+  if (process.env.AUTH_DB_PATH) return path.resolve(process.env.AUTH_DB_PATH);
+  const dir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(root, "data");
+  return path.join(dir, "auth.sqlite");
 }
 
-export async function login(email: string, password: string): Promise<{ token: string; user: PublicUser } | null> {
-  const normalized = email.trim().toLowerCase();
-  return updateDb((db) => {
-    const user = db.users.find((item) => item.email === normalized);
-    if (!user || !verifyPassword(password, user.passwordHash)) return null;
-    const token = newToken();
-    db.sessions.push({
-      id: newId("ses"),
-      tokenHash: hashToken(token),
-      userId: user.id,
-      createdAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + FOURTEEN_DAYS).toISOString(),
-    });
-    return { token, user: toPublicUser(user) };
-  });
-}
-
-export async function userFromToken(token: string | undefined | null): Promise<PublicUser | null> {
-  if (!token) return null;
-  const db = await readDb();
-  const session = db.sessions.find((item) => item.tokenHash === hashToken(token));
-  if (!session) return null;
-  if (new Date(session.expiresAt).getTime() < Date.now()) return null;
-  const user = db.users.find((item) => item.id === session.userId);
-  return user ? toPublicUser(user) : null;
-}
-
-export async function logout(token: string | undefined | null): Promise<void> {
-  if (!token) return;
-  const hash = hashToken(token);
-  await updateDb((db) => {
-    db.sessions = db.sessions.filter((item) => item.tokenHash !== hash);
-  });
-}
-
-export function readCookie(header: string, name: string): string | null {
-  const parts = header.split(/;\s*/);
-  for (const part of parts) {
-    const index = part.indexOf("=");
-    if (index === -1) continue;
-    if (part.slice(0, index) === name) return decodeURIComponent(part.slice(index + 1));
+function authSecret(): string {
+  if (process.env.BETTER_AUTH_SECRET) return process.env.BETTER_AUTH_SECRET;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("BETTER_AUTH_SECRET is required in production.");
   }
-  return null;
+  return "dev-only-actionpackd-sales-secret-change-me";
 }
 
-export const SESSION_COOKIE = "aps_session";
+export function openAuthDatabase(file = authDatabasePath()): Database.Database {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const db = new Database(file);
+  db.pragma("journal_mode = WAL");
+  return db;
+}
+
+export function createAuth(file = authDatabasePath()) {
+  const database = openAuthDatabase(file);
+  return betterAuth({
+    database,
+    secret: authSecret(),
+    baseURL: process.env.BETTER_AUTH_URL,
+    emailAndPassword: {
+      enabled: true,
+      autoSignIn: false,
+      requireEmailVerification: true,
+      minPasswordLength: 8,
+      resetPasswordTokenExpiresIn: 60 * 60,
+      sendResetPassword: async ({ user, url }) => {
+        await sendAuthEmail({
+          to: user.email,
+          subject: "Reset your Actionpackd password",
+          url,
+          text: `Reset your password. This link expires in one hour.\n\n${url}\n`,
+        });
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: false,
+      autoSignInAfterVerification: false,
+      expiresIn: 60 * 60,
+      sendVerificationEmail: async ({ user, url }) => {
+        await sendAuthEmail({
+          to: user.email,
+          subject: "Verify your Actionpackd email",
+          url,
+          text: `Confirm this email to sign in. The link expires in one hour.\n\n${url}\n`,
+        });
+      },
+      afterEmailVerification: async (user) => {
+        promoteFirstAdmin(database, user.id);
+      },
+    },
+    user: {
+      additionalFields: {
+        role: { type: "string", required: false, defaultValue: "sales", input: false },
+        tenantId: { type: "string", required: false, defaultValue: "actionpackd", input: false },
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            const decision = signupDecision({
+              email: user.email,
+              domains: allowedDomains(),
+              inviteOnly: inviteOnly(),
+              hasInvite: hasOpenInvite(database, user.email),
+            });
+            if (!decision.ok) {
+              throw new APIError("BAD_REQUEST", { message: decision.reason });
+            }
+            const invited = takeInviteRole(database, user.email);
+            return {
+              data: {
+                ...user,
+                role: invited ?? "sales",
+                tenantId: "actionpackd",
+              },
+            };
+          },
+        },
+      },
+    },
+    session: {
+      cookieCache: { enabled: true, maxAge: 60 },
+    },
+    plugins: [nextCookies()],
+  });
+}
+
+function promoteFirstAdmin(database: Database.Database, userId: string): void {
+  const admins = database.prepare("select id from user where role = 'admin'").all() as { id: string }[];
+  if (admins.length === 0) {
+    database.prepare("update user set role = 'admin' where id = ?").run(userId);
+  }
+}
+
+export const auth = createAuth();
+
+let ready: Promise<void> | null = null;
+
+export function ensureAuthReady(): Promise<void> {
+  ready ??= (async () => {
+    const { getMigrations } = await import("better-auth/db/migration");
+    const plan = await getMigrations(auth.options);
+    await plan.runMigrations();
+  })();
+  return ready;
+}
+
+export type AuthUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "sales";
+  tenantId: string;
+  emailVerified: boolean;
+};

@@ -2,6 +2,9 @@ node_modules
 data/db.json
 data/*.lock
 data/*.tmp
+data/*.sqlite
+data/*.sqlite-*
+data/dev-mailbox.json
 .env*
 !.env.example
 .eve
@@ -11,4 +14,5 @@ data/*.tmp
 .nitro
 dist
 .DS_Store
+.__eve_mem_*
 *.tsbuildinfo
