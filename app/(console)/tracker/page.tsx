@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { inr } from "@/lib/money";
 
 type Tracker = {
@@ -54,6 +55,14 @@ export default function TrackerPage() {
       </div>
       <p className="lede">Targets, what closed, side expenses, and the decisions behind custom-agent pricing. {data.month}.</p>
       {error ? <p className="error">{error}</p> : null}
+      {data.deals.length === 0 && data.expenses.length === 0 && data.revenue === 0 ? (
+        <EmptyState
+          title="No revenue on the book"
+          body="Set a deal below, or add leads and close one. Targets, margins, and side expenses stay at zero until then."
+          href="/leads"
+          action="Go to Leads"
+        />
+      ) : null}
       <section className="grid kpis">
         <article className="card kpi"><span>Revenue</span><b>{inr(data.revenue)}</b></article>
         <article className="card kpi"><span>Target</span><b>{inr(data.target)}</b></article>
@@ -76,6 +85,7 @@ export default function TrackerPage() {
       <div className="grid cards-2" style={{ marginTop: 14 }}>
         <article className="card">
           <h2>Margin per deal</h2>
+          {data.deals.length === 0 ? <p className="label">No deals yet. Add the first one under the table.</p> : null}
           <table>
             <thead><tr><th>Deal</th><th>Revenue</th><th>Margin</th></tr></thead>
             <tbody>
@@ -92,6 +102,7 @@ export default function TrackerPage() {
         </article>
         <article className="card">
           <h2>Side expenses</h2>
+          {data.expenses.length === 0 ? <p className="label">No side expenses yet.</p> : null}
           {data.expenses.map((item) => (
             <p key={item.id}><strong>{inr(item.amountInr)}</strong> {item.category}<span className="label"> · {item.date} · {item.note}</span></p>
           ))}

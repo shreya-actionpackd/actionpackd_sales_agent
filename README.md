@@ -33,19 +33,30 @@ loads fictional Chennai companies. Locally that is `data/db.json`. When `DATABAS
 
 ## Daily loop
 
-Today is the home screen: who to contact, with approve, edit, or skip, plus replies, meetings, and renewals. Leads has a 3-step CSV import (upload, map, preview) and a pipeline board. Outreach is pick people, pick a sequence, start. Money holds results, pricing, and the estimator. A short setup checklist sits on Today until leads, email, calendar, a sequence, and a target exist.
+The home screen is the dashboard: greeting, revenue against target, pipeline, and due outreach. Today is the ranked approach list. Leads is a table and a stage board, with a 3-step CSV import. Sequences holds pause-for-approval, enrollments, and the send log. Outreach is pick people, pick a sequence, start. An empty production book does not load demo companies. Each empty page says what to do next.
 
-`next dev` does not fire eve cron. Due outreach still runs from Outreach, and `eve start` or a Vercel deploy runs the 15-minute schedule.
+`npm run seed` is manual. Do not run it against production.
+
+`next dev` does not fire eve cron. Due outreach still runs from Sequences, and `eve start` or a Vercel deploy runs the 15-minute schedule.
 
 ## Screens
 
 | Route | What it is |
 | --- | --- |
-| `/` | Today |
-| `/leads` | List, board, and CSV import |
-| `/outreach` | Sequence builder and approvals |
+| `/` | Dashboard: revenue, pipeline, due outreach |
+| `/today` | Who to approach today |
+| `/leads` | Table, board, and CSV import |
+| `/sequences` | Approvals, enrollments, send log |
+| `/outreach` | Pick people, pick a sequence, start |
+| `/ingest` | Meta, IndiaMART, Justdial, website |
 | `/calendar` | Month view and booking link |
-| `/money` | Results, pricing, estimator |
+| `/tracker` | Revenue, target, margins, side expenses |
+| `/pricing` | Renewals and the 7-layer package builder |
+| `/estimator` | Job cost and recommended price |
+| `/quotes` | Saved quotes and payment links |
+| `/campaigns` | Win-back and upsell |
+| `/money` | Results, pricing, and estimator together |
+| `/reports` | Weekly numbers |
 | `/assistant` | Eve sales agent |
 | `/settings` | Team and integrations |
 | `/book/actionpackd` | Public booking link |

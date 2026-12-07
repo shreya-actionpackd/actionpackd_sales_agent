@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { inr } from "@/lib/money";
 import { listQuotes } from "@/lib/ops";
 import { requireUser } from "@/lib/server/session";
@@ -24,7 +25,14 @@ export default async function QuotesPage() {
             <Link href={`/quotes/${quote.id}`}>Open the quote</Link>
           </article>
         ))}
-        {quotes.length === 0 ? <p>No quotes yet. Save one from the estimator.</p> : null}
+        {quotes.length === 0 ? (
+          <EmptyState
+            title="No quotes yet"
+            body="Build a price in the estimator, then save it as a quote. Payment links stay in test mode until Razorpay is connected."
+            href="/estimator"
+            action="Open the estimator"
+          />
+        ) : null}
       </div>
     </>
   );

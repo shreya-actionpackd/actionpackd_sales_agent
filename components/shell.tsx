@@ -7,13 +7,42 @@ import { authClient } from "@/lib/auth-client";
 import type { PublicUser } from "@/lib/types";
 
 const NAV = [
-  { href: "/", label: "Today" },
-  { href: "/leads", label: "Leads" },
-  { href: "/outreach", label: "Outreach" },
-  { href: "/calendar", label: "Calendar" },
-  { href: "/money", label: "Money" },
-  { href: "/assistant", label: "Assistant" },
-  { href: "/settings", label: "Settings" },
+  {
+    section: "Operate",
+    items: [
+      { href: "/", label: "Dashboard" },
+      { href: "/today", label: "Today" },
+      { href: "/leads", label: "Leads" },
+      { href: "/sequences", label: "Sequences" },
+      { href: "/outreach", label: "Outreach" },
+      { href: "/ingest", label: "Ingest" },
+    ],
+  },
+  {
+    section: "Plan",
+    items: [
+      { href: "/calendar", label: "Calendar" },
+      { href: "/tracker", label: "Tracker" },
+    ],
+  },
+  {
+    section: "Commercial",
+    items: [
+      { href: "/pricing", label: "Pricing" },
+      { href: "/estimator", label: "Estimator" },
+      { href: "/quotes", label: "Quotes" },
+      { href: "/campaigns", label: "Campaigns" },
+      { href: "/money", label: "Money" },
+    ],
+  },
+  {
+    section: "System",
+    items: [
+      { href: "/reports", label: "Reports" },
+      { href: "/assistant", label: "Assistant" },
+      { href: "/settings", label: "Settings" },
+    ],
+  },
 ];
 
 export function Shell({
@@ -63,6 +92,11 @@ export function Shell({
     router.refresh();
   }
 
+  function active(href: string) {
+    if (href === "/") return pathname === "/";
+    return pathname === href || pathname.startsWith(`${href}/`);
+  }
+
   return (
     <div className={`shell${collapsed ? " collapsed" : ""}${open ? " nav-open" : ""}`} style={{ "--accent": accent } as React.CSSProperties}>
       <aside className="sidebar">
@@ -71,15 +105,17 @@ export function Shell({
           <span className="brand-name">{brandName}</span>
         </div>
         <nav className="nav">
-          {NAV.map((item) => {
-            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-            return (
-              <Link key={item.href} href={item.href} className={active ? "active" : ""} onClick={() => setOpen(false)}>
-                <span className="dot" />
-                <em>{item.label}</em>
-              </Link>
-            );
-          })}
+          {NAV.map((group) => (
+            <div key={group.section}>
+              <div className="nav-section">{group.section}</div>
+              {group.items.map((item) => (
+                <Link key={item.href} href={item.href} className={active(item.href) ? "active" : ""} onClick={() => setOpen(false)}>
+                  <span className="dot" />
+                  <em>{item.label}</em>
+                </Link>
+              ))}
+            </div>
+          ))}
         </nav>
         <div className="side-foot">
           <button className="icon-btn" type="button" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleCollapse}>

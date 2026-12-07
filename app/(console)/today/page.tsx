@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { TodayActions } from "@/components/today-actions";
 import { productById } from "@/lib/config";
 import { today } from "@/lib/ops";
@@ -26,6 +27,14 @@ export default async function TodayPage() {
       </div>
       {!data.ai ? (
         <div className="banner">AI not connected. The list below is the rules ranking. Set OPENROUTER_API_KEY and the morning schedule will ask the agent to write the pitches.</div>
+      ) : null}
+      {items.length === 0 ? (
+        <EmptyState
+          title="Add leads first"
+          body="Today’s list is ranked from the book. Import companies on Leads, then come back for who to approach."
+          href="/leads"
+          action="Go to Leads"
+        />
       ) : null}
       <div className="grid" style={{ marginTop: 16 }}>
         {items.map((item, index) => {

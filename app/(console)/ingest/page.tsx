@@ -51,6 +51,7 @@ export default function IngestPage() {
       {message ? <p>{message}</p> : null}
       <article className="card" style={{ marginTop: 14 }}>
         <h2>Recent</h2>
+        {events.length === 0 ? <p className="label">Nothing has arrived. Send a sample above, or open the public website form.</p> : null}
         {events.map((event) => (
           <p key={event.id}>
             <strong>{event.summary}</strong>

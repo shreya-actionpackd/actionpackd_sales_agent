@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/components/client";
+import { EmptyState } from "@/components/empty-state";
 
 type Payload = {
   campaigns: { id: string; name: string; kind: string; enrolled: number; status: string; createdAt: string }[];
@@ -24,9 +25,17 @@ export default function CampaignsPage() {
   if (!data) return <div className="skel" style={{ height: 240 }} />;
   return (
     <>
-      <h1>Win-back and upsell</h1>
+      <h1>Campaigns</h1>
       <p className="lede">Won customers who went quiet can be enrolled in the win-back sequence. The first step waits for approval, and an opt-out is skipped.</p>
       {error ? <p className="error">{error}</p> : null}
+      {data.candidates.length === 0 && data.campaigns.length === 0 ? (
+        <EmptyState
+          title="Add leads first"
+          body="Win-back needs a customer who already bought and then went quiet. Import leads, mark one won, then launch a campaign."
+          href="/leads"
+          action="Go to Leads"
+        />
+      ) : null}
       <div className="grid cards-2" style={{ marginTop: 16 }}>
         <article className="card">
           <h2>Quiet customers</h2>

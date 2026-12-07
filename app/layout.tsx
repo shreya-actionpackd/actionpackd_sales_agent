@@ -18,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('aps-theme');if(t)document.documentElement.dataset.theme=t;else if(window.matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}",
+              "try{var t=localStorage.getItem('aps-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch(e){}",
           }}
         />
       </head>

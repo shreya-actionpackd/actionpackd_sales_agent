@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import Tracker from "../tracker/page";
 import { EstimatorForm } from "@/components/estimator-form";
 import { PricingTools, RenewButton } from "@/components/pricing-tools";
@@ -42,7 +43,10 @@ async function Pricing({ userReady }: { userReady: string }) {
     <>
       <article className="card" style={{ overflowX: "auto" }}>
         <h2>Renewals</h2>
-        <p className="label">Domain, tokens, WhatsApp, and subscriptions. Alerts start {data.rates ? "" : ""}inside the window set in Settings.</p>
+        <p className="label">Domain, tokens, WhatsApp, and subscriptions. Alerts start inside the window set in Settings.</p>
+        {data.renewals.length === 0 ? (
+          <EmptyState title="No renewals yet" body="Renewals appear after a client is on the book. Add leads first." href="/leads" action="Go to Leads" />
+        ) : null}
         <table>
           <thead><tr><th>Client</th><th>Due</th><th>Amount</th><th></th></tr></thead>
           <tbody>

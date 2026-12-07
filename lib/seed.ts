@@ -1,6 +1,144 @@
 import { cloneConfig } from "./config";
 import { applyScore } from "./scoring";
-import type { DB, Lead, OutboundMessage } from "./types";
+import type { DB, Lead, OutboundMessage, Sequence } from "./types";
+
+export function defaultSequences(tenantId: string): Sequence[] {
+  return [
+    {
+      id: "seq_whatsapp",
+      tenantId,
+      name: "WhatsApp first conversation",
+      purpose: "outreach",
+      steps: [
+        {
+          id: "wa_d0",
+          channel: "whatsapp",
+          delayDays: 0,
+          sensitive: true,
+          template:
+            "Hi {{name}}, this is {{sender}} from {{brand}} in Chennai. We help {{company}} with {{product}}. Open to a 15-minute look this week? Reply STOP to opt out.",
+        },
+        {
+          id: "wa_d1",
+          channel: "whatsapp",
+          delayDays: 1,
+          sensitive: false,
+          template:
+            "Hi {{name}} — a short follow-up. {{product}} is the piece we would start with for {{company}}. Happy to send a one-page outline. Reply STOP to opt out.",
+        },
+        {
+          id: "wa_d3",
+          channel: "whatsapp",
+          delayDays: 3,
+          sensitive: false,
+          template:
+            "{{name}}, one example: a Chennai retailer moved catalogue questions onto WhatsApp and the counter team stopped retyping the same answers. Worth 15 minutes? Reply STOP to opt out.",
+        },
+        {
+          id: "wa_d7",
+          channel: "whatsapp",
+          delayDays: 7,
+          sensitive: false,
+          template: "Last note from {{brand}}, {{name}}. I will close the loop on {{company}} unless you want the outline. Reply STOP to opt out.",
+        },
+      ],
+    },
+    {
+      id: "seq_email",
+      tenantId,
+      name: "Email founder note",
+      purpose: "followup",
+      steps: [
+        {
+          id: "em_d0",
+          channel: "email",
+          delayDays: 0,
+          sensitive: false,
+          template:
+            "Hello {{name}},\n\nI am {{sender}} at {{brand}}. {{company}} looks like a fit for {{product}}.\n\nIf useful, I can send a one-page scope and a price range. Reply stop and I will not write again.\n\n{{sender}}\n{{brand}}, {{company}}",
+        },
+        {
+          id: "em_d3",
+          channel: "email",
+          delayDays: 3,
+          sensitive: false,
+          template:
+            "Hello {{name}},\n\nChecking whether the note about {{product}} landed. I can hold a short slot this week.\n\nReply stop to opt out.\n\n{{sender}}",
+        },
+        {
+          id: "em_d7",
+          channel: "email",
+          delayDays: 7,
+          sensitive: false,
+          template:
+            "Hello {{name}},\n\nI will pause outreach to {{company}}. The outline stays available if the timing changes.\n\nReply stop to opt out.\n\n{{sender}}",
+        },
+      ],
+    },
+    {
+      id: "seq_quote",
+      tenantId,
+      name: "Unpaid quote follow-up",
+      purpose: "collection",
+      steps: [
+        {
+          id: "qt_d1",
+          channel: "email",
+          delayDays: 1,
+          sensitive: true,
+          template:
+            "Hello {{name}},\n\nThe quote for {{company}} is ready, with a payment link when you want to proceed. I have not marked it paid.\n\nReply stop to opt out.\n\n{{sender}}",
+        },
+        {
+          id: "qt_d3",
+          channel: "email",
+          delayDays: 3,
+          sensitive: true,
+          template:
+            "Hello {{name}},\n\nA reminder that the {{brand}} quote for {{company}} is still open. Tell me if the scope should change.\n\nReply stop to opt out.",
+        },
+        {
+          id: "qt_d7",
+          channel: "email",
+          delayDays: 7,
+          sensitive: true,
+          template:
+            "Hello {{name}},\n\nI will close the unpaid quote for {{company}} at the end of the week unless you want it held.\n\nReply stop to opt out.",
+        },
+      ],
+    },
+    {
+      id: "seq_winback",
+      tenantId,
+      name: "Win-back and upsell",
+      purpose: "winback",
+      steps: [
+        {
+          id: "wb_d0",
+          channel: "whatsapp",
+          delayDays: 0,
+          sensitive: true,
+          template:
+            "Hi {{name}}, {{sender}} at {{brand}}. It has been a while since we set {{company}} up. A few customers in your line are adding {{product}}. Worth a look? Reply STOP to opt out.",
+        },
+        {
+          id: "wb_d3",
+          channel: "whatsapp",
+          delayDays: 3,
+          sensitive: false,
+          template: "{{name}}, happy to send a two-line comparison of what {{product}} would add for {{company}}. Reply STOP to opt out.",
+        },
+        {
+          id: "wb_d7",
+          channel: "whatsapp",
+          delayDays: 7,
+          sensitive: false,
+          template: "Closing the loop, {{name}}. We will stay quiet unless you want the note on {{product}}. Reply STOP to opt out.",
+        },
+      ],
+    },
+  ];
+}
 
 export function createEmpty(): DB {
   return {
@@ -9,7 +147,7 @@ export function createEmpty(): DB {
     users: [],
     sessions: [],
     leads: [],
-    sequences: [],
+    sequences: defaultSequences("actionpackd"),
     enrollments: [],
     messages: [],
     approvals: [],
@@ -170,142 +308,7 @@ export function createSeed(): DB {
     ],
     sessions: [],
     leads,
-    sequences: [
-      {
-        id: "seq_whatsapp",
-        tenantId: "actionpackd",
-        name: "WhatsApp first conversation",
-        purpose: "outreach",
-        steps: [
-          {
-            id: "wa_d0",
-            channel: "whatsapp",
-            delayDays: 0,
-            sensitive: true,
-            template:
-              "Hi {{name}}, this is {{sender}} from {{brand}} in Chennai. We help {{company}} with {{product}}. Open to a 15-minute look this week? Reply STOP to opt out.",
-          },
-          {
-            id: "wa_d1",
-            channel: "whatsapp",
-            delayDays: 1,
-            sensitive: false,
-            template:
-              "Hi {{name}} — a short follow-up. {{product}} is the piece we would start with for {{company}}. Happy to send a one-page outline. Reply STOP to opt out.",
-          },
-          {
-            id: "wa_d3",
-            channel: "whatsapp",
-            delayDays: 3,
-            sensitive: false,
-            template:
-              "{{name}}, one example: a Chennai retailer moved catalogue questions onto WhatsApp and the counter team stopped retyping the same answers. Worth 15 minutes? Reply STOP to opt out.",
-          },
-          {
-            id: "wa_d7",
-            channel: "whatsapp",
-            delayDays: 7,
-            sensitive: false,
-            template:
-              "Last note from {{brand}}, {{name}}. I will close the loop on {{company}} unless you want the outline. Reply STOP to opt out.",
-          },
-        ],
-      },
-      {
-        id: "seq_email",
-        tenantId: "actionpackd",
-        name: "Email founder note",
-        purpose: "followup",
-        steps: [
-          {
-            id: "em_d0",
-            channel: "email",
-            delayDays: 0,
-            sensitive: false,
-            template:
-              "Hello {{name}},\n\nI am {{sender}} at {{brand}}. {{company}} looks like a fit for {{product}}.\n\nIf useful, I can send a one-page scope and a price range. Reply stop and I will not write again.\n\n{{sender}}\n{{brand}}, {{company}}",
-          },
-          {
-            id: "em_d3",
-            channel: "email",
-            delayDays: 3,
-            sensitive: false,
-            template:
-              "Hello {{name}},\n\nChecking whether the note about {{product}} landed. I can hold a short slot this week.\n\nReply stop to opt out.\n\n{{sender}}",
-          },
-          {
-            id: "em_d7",
-            channel: "email",
-            delayDays: 7,
-            sensitive: false,
-            template:
-              "Hello {{name}},\n\nI will pause outreach to {{company}}. The outline stays available if the timing changes.\n\nReply stop to opt out.\n\n{{sender}}",
-          },
-        ],
-      },
-      {
-        id: "seq_quote",
-        tenantId: "actionpackd",
-        name: "Unpaid quote follow-up",
-        purpose: "collection",
-        steps: [
-          {
-            id: "qt_d1",
-            channel: "email",
-            delayDays: 1,
-            sensitive: true,
-            template:
-              "Hello {{name}},\n\nThe quote for {{company}} is ready, with a payment link when you want to proceed. I have not marked it paid.\n\nReply stop to opt out.\n\n{{sender}}",
-          },
-          {
-            id: "qt_d3",
-            channel: "email",
-            delayDays: 3,
-            sensitive: true,
-            template:
-              "Hello {{name}},\n\nA reminder that the {{brand}} quote for {{company}} is still open. Tell me if the scope should change.\n\nReply stop to opt out.",
-          },
-          {
-            id: "qt_d7",
-            channel: "email",
-            delayDays: 7,
-            sensitive: true,
-            template:
-              "Hello {{name}},\n\nI will close the unpaid quote for {{company}} at the end of the week unless you want it held.\n\nReply stop to opt out.",
-          },
-        ],
-      },
-      {
-        id: "seq_winback",
-        tenantId: "actionpackd",
-        name: "Win-back and upsell",
-        purpose: "winback",
-        steps: [
-          {
-            id: "wb_d0",
-            channel: "whatsapp",
-            delayDays: 0,
-            sensitive: true,
-            template:
-              "Hi {{name}}, {{sender}} at {{brand}}. It has been a while since we set {{company}} up. A few customers in your line are adding {{product}}. Worth a look? Reply STOP to opt out.",
-          },
-          {
-            id: "wb_d3",
-            channel: "whatsapp",
-            delayDays: 3,
-            sensitive: false,
-            template: "{{name}}, happy to send a two-line comparison of what {{product}} would add for {{company}}. Reply STOP to opt out.",
-          },
-          {
-            id: "wb_d7",
-            channel: "whatsapp",
-            delayDays: 7,
-            sensitive: false,
-            template: "Closing the loop, {{name}}. We will stay quiet unless you want the note on {{product}}. Reply STOP to opt out.",
-          },
-        ],
-      },
-    ],
+    sequences: defaultSequences("actionpackd"),
     enrollments: [
       {
         id: "enr_cloud",

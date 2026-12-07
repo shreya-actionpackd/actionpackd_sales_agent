@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/components/client";
+import { EmptyState } from "@/components/empty-state";
 import type { Enrollment, Lead, OutboundMessage, SendApproval, Sequence } from "@/lib/types";
 
 type Props = {
@@ -60,6 +61,14 @@ export function OutreachBuilder(props: Props) {
       {step === 1 ? (
         <article className="card">
           <h2>Who should hear from us?</h2>
+          {props.leads.filter((lead) => !lead.optedOut).length === 0 ? (
+            <EmptyState
+              title="Add leads first"
+              body="Outreach step 1 needs companies to write to. Import a CSV, then come back and pick who should hear from you."
+              href="/leads"
+              action="Go to Leads"
+            />
+          ) : null}
           {props.leads.filter((lead) => !lead.optedOut).map((lead) => (
             <label key={lead.id} style={{ display: "flex", gap: 8, marginTop: 8 }}>
               <input type="checkbox" checked={picked.includes(lead.id)} onChange={() => toggle(lead.id)} />

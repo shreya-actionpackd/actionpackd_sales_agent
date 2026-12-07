@@ -349,7 +349,16 @@ export async function optOut(actor: PublicUser, id: string, channel?: Channel) {
 }
 
 export async function sequences(actor: PublicUser) {
-  const db = await readDb();
+  let db = await readDb();
+  if (!db.sequences.some((item) => item.tenantId === actor.tenantId)) {
+    const { defaultSequences } = await import("./seed");
+    await updateDb((current) => {
+      if (!current.sequences.some((item) => item.tenantId === actor.tenantId)) {
+        current.sequences.push(...defaultSequences(actor.tenantId));
+      }
+    });
+    db = await readDb();
+  }
   const now = tenantNow(db, actor.tenantId);
   return {
     now: now.toISOString(),

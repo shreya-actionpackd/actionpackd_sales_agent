@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/components/client";
+import { EmptyState } from "@/components/empty-state";
 import type { Enrollment, Lead, OutboundMessage, SendApproval, Sequence } from "@/lib/types";
 
 type Props = {
@@ -64,6 +65,21 @@ export function SequencesView(props: Props) {
       <p className="label">Demo clock: {new Date(props.now).toLocaleString("en-IN")}</p>
       {summary ? <div className="banner">{summary}</div> : null}
       {error ? <p className="error">{error}</p> : null}
+      {props.leads.length === 0 ? (
+        <EmptyState
+          title="Add leads first"
+          body="Sequences send to people on the book. Import companies, then enroll them here or from Outreach."
+          href="/leads"
+          action="Go to Leads"
+        />
+      ) : props.enrollments.length === 0 ? (
+        <EmptyState
+          title="Nobody is enrolled"
+          body="Pick people and a template on Outreach. Sensitive steps wait in Pause for approval before anything is logged."
+          href="/outreach"
+          action="Start outreach"
+        />
+      ) : null}
       <div className="grid cards-2" style={{ marginTop: 14 }}>
         <article className="card">
           <h2>Pause for approval</h2>

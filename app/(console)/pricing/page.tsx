@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/empty-state";
 import { PricingTools, RenewButton } from "@/components/pricing-tools";
 import { inr } from "@/lib/money";
 import { pricingDesk } from "@/lib/ops";
@@ -13,6 +14,14 @@ export default async function PricingPage() {
       <p className="lede">Catalogue prices are illustrative demo figures stored in tenant config. Change them in White-label settings before this kit is sold to another business.</p>
       <article className="card" style={{ margin: "16px 0", overflowX: "auto" }}>
         <h2>Renewals</h2>
+        {data.renewals.length === 0 ? (
+          <EmptyState
+            title="No renewals yet"
+            body="Domain, token, WhatsApp, and subscription renewals show up once a client is on the book. Add leads first, then track what is due."
+            href="/leads"
+            action="Go to Leads"
+          />
+        ) : null}
         <table>
           <thead>
             <tr>

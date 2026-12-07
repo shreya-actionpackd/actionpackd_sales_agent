@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/components/client";
+import { EmptyState } from "@/components/empty-state";
 import { inr } from "@/lib/money";
 
 type Report = { id: string; weekStart: string; reached: number; replies: number; meetings: number; revenueInr: number; targetInr: number; narrative: string; source: string };
@@ -21,6 +22,14 @@ export default function ReportsPage() {
       <h1>Weekly report</h1>
       <p className="lede">Reached, replies, and meetings are this week. Revenue is this month against the target. The Monday schedule asks the agent to write the narrative when OpenRouter is connected.</p>
       {!data.ai ? <div className="banner">AI not connected. You can still file the numbers from the rules engine.</div> : null}
+      {data.saved.length === 0 && data.preview.reached === 0 && data.preview.replies === 0 && data.preview.meetings === 0 && data.preview.revenueInr === 0 ? (
+        <EmptyState
+          title="Nothing to report yet"
+          body="Add leads and run a sequence. This week’s reached, replies, and meetings fill in from that work."
+          href="/leads"
+          action="Go to Leads"
+        />
+      ) : null}
       <article className="card" style={{ marginTop: 16 }}>
         <h2>This week</h2>
         <p>

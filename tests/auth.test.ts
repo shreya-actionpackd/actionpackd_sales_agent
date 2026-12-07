@@ -95,6 +95,9 @@ test("signup, unverified login, verification, and reset", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "aps-auth-"));
   process.env.AUTH_DB_PATH = path.join(dir, "auth.sqlite");
   process.env.DATA_DIR = dir;
+  delete process.env.VERCEL;
+  delete process.env.DATABASE_URL;
+  delete process.env.POSTGRES_URL;
   process.env.ALLOWED_EMAIL_DOMAINS = "actionpackd.com";
   process.env.INVITE_ONLY = "false";
   process.env.BETTER_AUTH_SECRET = "test-secret-actionpackd-sales-agent";

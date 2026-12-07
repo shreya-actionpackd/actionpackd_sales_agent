@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/components/client";
+import { EmptyState } from "@/components/empty-state";
 
 type Event = { id: string; title: string; start: string; end: string; source: string };
 
@@ -87,6 +88,14 @@ export function CalendarBoard({
       {googleError ? <div className="banner">{googleError}</div> : null}
       {notice ? <div className="banner">{notice}</div> : null}
       {error ? <p className="error">{error}</p> : null}
+      {all.length === 0 ? (
+        <EmptyState
+          title="Nothing on the calendar"
+          body="Add a meeting below. Connect Google when you want those events on the signed-in calendar instead of the sandbox."
+          href="/settings"
+          action="Check Settings"
+        />
+      ) : null}
       <div className="calendar" style={{ marginTop: 16 }}>
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label) => (
           <strong key={label} className="label">

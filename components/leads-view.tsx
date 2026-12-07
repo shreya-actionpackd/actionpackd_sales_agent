@@ -94,6 +94,15 @@ export function LeadsView({
         </div>
       </div>
       {message && !open ? <p>{message}</p> : null}
+      {leads.length === 0 ? (
+        <article className="card" style={{ marginTop: 16 }}>
+          <h2>No leads yet</h2>
+          <p>Import a CSV to start the book. Duplicates match on phone or email and are skipped. You can also send a sample from Ingest.</p>
+          <button className="primary" type="button" onClick={() => { setOpen(true); setStep(1); }}>
+            Import leads
+          </button>
+        </article>
+      ) : null}
       <div className="row" style={{ margin: "16px 0" }}>
         <label className="field" style={{ minWidth: 220 }}>
           Search
