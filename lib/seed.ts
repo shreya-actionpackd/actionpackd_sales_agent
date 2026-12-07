@@ -27,6 +27,7 @@ export function createEmpty(): DB {
     sheets: [],
     google: [],
     oauthStates: [],
+    invites: [],
   };
 }
 
@@ -585,6 +586,7 @@ export function createSeed(): DB {
     ],
     google: [],
     oauthStates: [],
+    invites: [],
   };
 
   const plan = db.plans[0];

@@ -29,6 +29,7 @@ function emptyDb(): DB {
     sheets: [],
     google: [],
     oauthStates: [],
+    invites: [],
   };
 }
 

@@ -1,7 +1,8 @@
 import { type AuthFn, localDev, vercelOidc } from "eve/channels/auth";
 import { eveChannel } from "eve/channels/eve";
+import { publicOrigin } from "../../lib/origin";
 
-const appOrigin = process.env.APP_ORIGIN || process.env.BETTER_AUTH_URL || "http://127.0.0.1:3000";
+const appOrigin = publicOrigin() || "http://127.0.0.1:3000";
 
 const appSession: AuthFn<Request> = async (request) => {
   const cookie = request.headers.get("cookie") ?? "";

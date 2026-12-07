@@ -5,7 +5,74 @@ import path from "node:path";
 import test from "node:test";
 import { APIError } from "better-auth/api";
 import { signupDecision } from "../lib/auth-policy";
-import { latestDevLink } from "../lib/auth-mail";
+import { EMAIL_NOT_CONFIGURED, emailSendBlockReason, latestDevLink } from "../lib/auth-mail";
+import { usesPostgres } from "../lib/database-url";
+import { publicOrigin, trustedOrigins } from "../lib/origin";
+
+test("vercel production and preview urls are trusted auth origins", () => {
+  const previous = {
+    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+    VERCEL_ENV: process.env.VERCEL_ENV,
+    VERCEL_URL: process.env.VERCEL_URL,
+    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  };
+  delete process.env.BETTER_AUTH_URL;
+  process.env.VERCEL_ENV = "production";
+  process.env.VERCEL_PROJECT_PRODUCTION_URL = "desk.example.com";
+  process.env.VERCEL_URL = "desk-git-preview.vercel.app";
+  assert.equal(publicOrigin(), "https://desk.example.com");
+  const trusted = trustedOrigins();
+  assert.ok(trusted.includes("https://*.vercel.app"));
+  assert.ok(trusted.includes("https://desk.example.com"));
+  assert.ok(trusted.includes("https://desk-git-preview.vercel.app"));
+  process.env.VERCEL_ENV = "preview";
+  assert.equal(publicOrigin(), "https://desk-git-preview.vercel.app");
+  for (const [key, value] of Object.entries(previous)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
+
+test("vercel without DATABASE_URL fails clearly", () => {
+  const previousVercel = process.env.VERCEL;
+  const previousUrl = process.env.DATABASE_URL;
+  const previousPostgres = process.env.POSTGRES_URL;
+  process.env.VERCEL = "1";
+  delete process.env.DATABASE_URL;
+  delete process.env.POSTGRES_URL;
+  assert.throws(() => usesPostgres(), /DATABASE_URL is required/);
+  if (previousVercel === undefined) delete process.env.VERCEL;
+  else process.env.VERCEL = previousVercel;
+  if (previousUrl === undefined) delete process.env.DATABASE_URL;
+  else process.env.DATABASE_URL = previousUrl;
+  if (previousPostgres === undefined) delete process.env.POSTGRES_URL;
+  else process.env.POSTGRES_URL = previousPostgres;
+});
+
+test("production without an email provider refuses to send", () => {
+  const previous = {
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS,
+    GMAIL_USER: process.env.GMAIL_USER,
+    GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,
+  };
+  delete process.env.RESEND_API_KEY;
+  delete process.env.EMAIL_FROM;
+  delete process.env.SMTP_HOST;
+  delete process.env.SMTP_USER;
+  delete process.env.SMTP_PASS;
+  delete process.env.GMAIL_USER;
+  delete process.env.GMAIL_APP_PASSWORD;
+  assert.equal(emailSendBlockReason("production"), EMAIL_NOT_CONFIGURED);
+  assert.equal(emailSendBlockReason("development"), null);
+  for (const [key, value] of Object.entries(previous)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
 
 test("signup is limited to the allow-listed domain unless there is an invite", () => {
   assert.equal(

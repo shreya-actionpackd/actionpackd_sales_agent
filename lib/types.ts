@@ -371,6 +371,15 @@ export type OauthState = {
   createdAt: string;
 };
 
+export type Invite = {
+  id: string;
+  email: string;
+  role: "admin" | "sales";
+  tokenHash: string;
+  expiresAt: string;
+  usedAt: string | null;
+};
+
 export type Tenant = {
   id: string;
   demoOffsetMs: number;
@@ -403,6 +412,7 @@ export type DB = {
   sheets: SheetsLog[];
   google: GoogleConnection[];
   oauthStates: OauthState[];
+  invites: Invite[];
 };
 
 export type PublicUser = {

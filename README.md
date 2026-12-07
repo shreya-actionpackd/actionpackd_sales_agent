@@ -19,7 +19,7 @@ Open http://localhost:3000 and create an account. There is no demo password.
 
 ## Accounts
 
-Sign-up asks for a name, work email, and a password of at least 8 characters. Better Auth hashes the password and stores the account in `data/auth.sqlite`. A one-time verification link is sent and expires after one hour. Sign-in stays closed until that link is opened. Forgot password sends another one-time link.
+Sign-up asks for a name, work email, and a password of at least 8 characters. Better Auth hashes the password. Locally, accounts live in `data/auth.sqlite`. On Vercel they live in Postgres (`DATABASE_URL`). A one-time verification link is sent and expires after one hour. Sign-in stays closed until that link is opened. Forgot password sends another one-time link.
 
 `ALLOWED_EMAIL_DOMAINS` (comma-separated) rejects other domains. `INVITE_ONLY=true` also requires an admin invite. An invite can admit an address outside the list. The first verified person becomes admin. Admins invite teammates and set admin or sales from Settings.
 
@@ -29,7 +29,7 @@ Verification and reset mail use Resend when `RESEND_API_KEY` and `EMAIL_FROM` ar
 npm run seed
 ```
 
-loads fictional Chennai companies into `data/db.json`. It does not create a login.
+loads fictional Chennai companies. Locally that is `data/db.json`. When `DATABASE_URL` is set, it writes the same document to Postgres. It does not create a login.
 
 ## Daily loop
 
@@ -59,8 +59,9 @@ See `.env.example`. Empty means test mode.
 
 | Variable | Turns on |
 | --- | --- |
+| `DATABASE_URL` or `POSTGRES_URL` | Postgres for accounts and the sales book. Required on Vercel. |
 | `BETTER_AUTH_SECRET` | Signs sessions and email tokens. Required in production. |
-| `BETTER_AUTH_URL` | Public origin, such as `http://localhost:3000`. |
+| `BETTER_AUTH_URL` | Public origin. Optional on Vercel: production uses `VERCEL_PROJECT_PRODUCTION_URL`, previews use `VERCEL_URL`. |
 | `ALLOWED_EMAIL_DOMAINS` | Comma-separated domains that may sign up. |
 | `INVITE_ONLY` | `true` requires an admin invite. |
 | `RESEND_API_KEY` and `EMAIL_FROM` | Verification and reset email via Resend. |
@@ -111,9 +112,44 @@ npm run dev       # desk + agent
 npm run build && npm start
 ```
 
-## Persistence and later hosting
+## Deploy to Vercel
 
-The store is a JSON file with a lock, which is the right shape for one local process. Before this runs as more than one server instance, replace `lib/store.ts` with a database and keep the function names the routes and tools already call. Hosting is not set up here. When you deploy, `eve deploy` from this directory ships the Next.js app and the agent together (`next.config.ts` uses `withEve` from `eve/next`). Put the same environment variables on the project. Do not deploy with `INGEST_WEBHOOK_SECRET` empty.
+Framework: **Next.js**. Build command: `npm run build` (`next build`). `next.config.ts` uses `withEve`, so the same build compiles the eve agent and registers its schedules (daily plan 08:30 IST, weekly report Monday 08:45 IST, outreach every 15 minutes). Node.js **24**. No custom output directory. Install command: default `npm install`.
+
+Connect Neon from the Vercel Marketplace so it injects `DATABASE_URL` (and `POSTGRES_URL`). Production and preview both refuse to boot without one of those: the filesystem on Vercel does not keep SQLite or `data/db.json`.
+
+Then set env vars and deploy `main`.
+
+Required:
+
+| Variable | Why |
+| --- | --- |
+| `DATABASE_URL` | Postgres for Better Auth and the sales book. `POSTGRES_URL` is accepted if `DATABASE_URL` is empty. |
+| `BETTER_AUTH_SECRET` | Signs session cookies and email tokens. `openssl rand -base64 32` |
+| `ALLOWED_EMAIL_DOMAINS` | Who may sign up, for example `actionpackd.com`. |
+| `RESEND_API_KEY` and `EMAIL_FROM` | Verification and password reset. SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) or Gmail (`GMAIL_USER`, `GMAIL_APP_PASSWORD`) can replace Resend. If none are set, signup returns “Email sending isn't configured. Contact an admin.” |
+
+Optional:
+
+| Variable | Why |
+| --- | --- |
+| `BETTER_AUTH_URL` | Override the public origin. If unset, production uses `VERCEL_PROJECT_PRODUCTION_URL` and previews use `VERCEL_URL`. `https://*.vercel.app` is already a trusted origin. |
+| `INVITE_ONLY` | `true` requires an admin invite. |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_CONTEXT_TOKENS` | Assistant. Omitted, the panel says AI is not connected. |
+| `REACH_API_KEY`, `REACH_API_BASE_URL` | Live WhatsApp. Omitted, outreach stays in test mode. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Calendar. Redirect URI: `https://<deployed-host>/api/calendar/google/callback` (the request origin, not localhost). |
+| `GOOGLE_SHEETS_SPREADSHEET_ID` | Live sheet mirror. Needs the Google sign-in above. |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Live payment links. |
+| `INGEST_WEBHOOK_SECRET` | Require `x-ingest-secret` on lead webhooks. |
+
+After the first deploy:
+
+```bash
+npm run db:migrate   # auth tables + app_store; also runs on the first request
+npm run seed         # optional fictional book, against DATABASE_URL when it is set
+```
+
+`db:migrate` and the first request both call Better Auth’s migrator, so a fresh database does not need a manual SQL file.
 
 ## Project map
 

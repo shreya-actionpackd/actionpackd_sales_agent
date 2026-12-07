@@ -46,8 +46,17 @@ export async function latestDevLink(email: string): Promise<string | null> {
   }
 }
 
+export const EMAIL_NOT_CONFIGURED = "Email sending isn't configured. Contact an admin.";
+
+export function emailSendBlockReason(nodeEnv = process.env.NODE_ENV): string | null {
+  if (nodeEnv === "production" && emailProvider() === "dev") return EMAIL_NOT_CONFIGURED;
+  return null;
+}
+
 export async function sendAuthEmail(input: { to: string; subject: string; text: string; url: string }): Promise<void> {
   const provider = emailProvider();
+  const blocked = emailSendBlockReason();
+  if (blocked) throw new Error(blocked);
   if (provider === "resend") {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",

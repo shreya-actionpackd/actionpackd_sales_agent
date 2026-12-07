@@ -1,13 +1,17 @@
 import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import Database from "better-sqlite3";
-import { sendAuthEmail } from "./auth-mail";
+import { promoteFirstAdmin, setAuthDriver } from "./auth-users";
+import { EMAIL_NOT_CONFIGURED, emailProvider, sendAuthEmail } from "./auth-mail";
 import { allowedDomains, inviteOnly, signupDecision } from "./auth-policy";
+import { databaseUrl, isBuildPhase, requiresPostgres } from "./database-url";
 import { hasOpenInvite, takeInviteRole } from "./invites";
+import { publicOrigin, trustedOrigins } from "./origin";
+import { getPool } from "./postgres";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -19,37 +23,47 @@ export function authDatabasePath(): string {
 
 function authSecret(): string {
   if (process.env.BETTER_AUTH_SECRET) return process.env.BETTER_AUTH_SECRET;
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("BETTER_AUTH_SECRET is required in production.");
-  }
+  if (requiresPostgres()) throw new Error("BETTER_AUTH_SECRET is required in production.");
   return "dev-only-actionpackd-sales-secret-change-me";
 }
 
-export function openAuthDatabase(file = authDatabasePath()): Database.Database {
+function openSqlite(file: string) {
   mkdirSync(path.dirname(file), { recursive: true });
+  const require = createRequire(import.meta.url);
+  const Database = require("better-sqlite3") as typeof import("better-sqlite3");
   const db = new Database(file);
   db.pragma("journal_mode = WAL");
   return db;
 }
 
-export function createAuth(file = authDatabasePath()) {
-  const database = openAuthDatabase(file);
+export function createAuth(sqliteFile?: string) {
+  const url = sqliteFile ? undefined : databaseUrl();
+  if (!sqliteFile && !url && requiresPostgres()) {
+    throw new Error(
+      "DATABASE_URL is required on Vercel and in production. Connect Neon (or another Postgres database) and set DATABASE_URL. POSTGRES_URL is accepted as a fallback.",
+    );
+  }
+  const sqlite = url ? null : openSqlite(sqliteFile ?? authDatabasePath());
+  if (sqlite) setAuthDriver({ kind: "sqlite", db: sqlite });
+  else setAuthDriver({ kind: "postgres" });
+
   return betterAuth({
-    database,
+    database: sqlite ?? getPool(),
     secret: authSecret(),
-    baseURL: process.env.BETTER_AUTH_URL,
+    baseURL: publicOrigin(),
+    trustedOrigins: trustedOrigins(),
     emailAndPassword: {
       enabled: true,
       autoSignIn: false,
       requireEmailVerification: true,
       minPasswordLength: 8,
       resetPasswordTokenExpiresIn: 60 * 60,
-      sendResetPassword: async ({ user, url }) => {
+      sendResetPassword: async ({ user, url: resetUrl }) => {
         await sendAuthEmail({
           to: user.email,
           subject: "Reset your Actionpackd password",
-          url,
-          text: `Reset your password. This link expires in one hour.\n\n${url}\n`,
+          url: resetUrl,
+          text: `Reset your password. This link expires in one hour.\n\n${resetUrl}\n`,
         });
       },
     },
@@ -58,16 +72,16 @@ export function createAuth(file = authDatabasePath()) {
       sendOnSignIn: false,
       autoSignInAfterVerification: false,
       expiresIn: 60 * 60,
-      sendVerificationEmail: async ({ user, url }) => {
+      sendVerificationEmail: async ({ user, url: verifyUrl }) => {
         await sendAuthEmail({
           to: user.email,
           subject: "Verify your Actionpackd email",
-          url,
-          text: `Confirm this email to sign in. The link expires in one hour.\n\n${url}\n`,
+          url: verifyUrl,
+          text: `Confirm this email to sign in. The link expires in one hour.\n\n${verifyUrl}\n`,
         });
       },
       afterEmailVerification: async (user) => {
-        promoteFirstAdmin(database, user.id);
+        await promoteFirstAdmin(user.id);
       },
     },
     user: {
@@ -80,50 +94,66 @@ export function createAuth(file = authDatabasePath()) {
       user: {
         create: {
           before: async (user) => {
+            if (process.env.NODE_ENV === "production" && emailProvider() === "dev") {
+              throw new APIError("BAD_REQUEST", { message: EMAIL_NOT_CONFIGURED });
+            }
             const decision = signupDecision({
               email: user.email,
               domains: allowedDomains(),
               inviteOnly: inviteOnly(),
-              hasInvite: hasOpenInvite(database, user.email),
+              hasInvite: await hasOpenInvite(user.email),
             });
-            if (!decision.ok) {
-              throw new APIError("BAD_REQUEST", { message: decision.reason });
-            }
-            const invited = takeInviteRole(database, user.email);
-            return {
-              data: {
-                ...user,
-                role: invited ?? "sales",
-                tenantId: "actionpackd",
-              },
-            };
+            if (!decision.ok) throw new APIError("BAD_REQUEST", { message: decision.reason });
+            const invited = await takeInviteRole(user.email);
+            return { data: { ...user, role: invited ?? "sales", tenantId: "actionpackd" } };
           },
         },
       },
     },
-    session: {
-      cookieCache: { enabled: true, maxAge: 60 },
-    },
+    session: { cookieCache: { enabled: true, maxAge: 60 } },
     plugins: [nextCookies()],
   });
 }
 
-function promoteFirstAdmin(database: Database.Database, userId: string): void {
-  const admins = database.prepare("select id from user where role = 'admin'").all() as { id: string }[];
-  if (admins.length === 0) {
-    database.prepare("update user set role = 'admin' where id = ?").run(userId);
+type AuthInstance = ReturnType<typeof createAuth>;
+
+let instance: AuthInstance | undefined;
+
+export function getAuth(): AuthInstance {
+  if (isBuildPhase() && !databaseUrl()) {
+    throw new Error("Auth is not available while Next.js is building without DATABASE_URL.");
   }
+  instance ??= createAuth();
+  return instance;
 }
 
-export const auth = createAuth();
+export const auth: AuthInstance = new Proxy({} as AuthInstance, {
+  get(_target, property, receiver) {
+    const real = getAuth();
+    const value = Reflect.get(real, property, receiver);
+    return typeof value === "function" ? value.bind(real) : value;
+  },
+  has(_target, property) {
+    return property in getAuth();
+  },
+  apply(_target, thisArg, args: unknown[]) {
+    const real = getAuth() as unknown as (this: unknown, ...inner: unknown[]) => unknown;
+    return real.apply(thisArg, args);
+  },
+});
 
 let ready: Promise<void> | null = null;
 
 export function ensureAuthReady(): Promise<void> {
   ready ??= (async () => {
+    const current = getAuth();
     const { getMigrations } = await import("better-auth/db/migration");
-    const plan = await getMigrations(auth.options);
+    const plan = await getMigrations(current.options as unknown as BetterAuthOptions);
     await plan.runMigrations();
+    if (databaseUrl()) {
+      const { ensureStoreReady } = await import("./store");
+      await ensureStoreReady();
+    }
   })();
   return ready;
 }
