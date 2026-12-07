@@ -120,19 +120,24 @@ Connect Neon from the Vercel Marketplace so it injects `DATABASE_URL` (and `POST
 
 Then set env vars and deploy `main`.
 
-Required:
+Required to boot:
 
 | Variable | Why |
 | --- | --- |
 | `DATABASE_URL` | Postgres for Better Auth and the sales book. `POSTGRES_URL` is accepted if `DATABASE_URL` is empty. |
 | `BETTER_AUTH_SECRET` | Signs session cookies and email tokens. `openssl rand -base64 32` |
-| `ALLOWED_EMAIL_DOMAINS` | Who may sign up, for example `actionpackd.com`. |
-| `RESEND_API_KEY` and `EMAIL_FROM` | Verification and password reset. SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) or Gmail (`GMAIL_USER`, `GMAIL_APP_PASSWORD`) can replace Resend. If none are set, signup returns “Email sending isn't configured. Contact an admin.” |
+
+Required for signup to send a verification email (otherwise the signup page shows “Email sending isn't configured. Contact an admin.”):
+
+| Variable | Why |
+| --- | --- |
+| `RESEND_API_KEY` and `EMAIL_FROM` | Verification and password reset. SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) or Gmail (`GMAIL_USER`, `GMAIL_APP_PASSWORD`) can replace Resend. |
 
 Optional:
 
 | Variable | Why |
 | --- | --- |
+| `ALLOWED_EMAIL_DOMAINS` | Comma-separated domains that may sign up, for example `actionpackd.com`. Unset, any domain can sign up. |
 | `BETTER_AUTH_URL` | Override the public origin. If unset, production uses `VERCEL_PROJECT_PRODUCTION_URL` and previews use `VERCEL_URL`. `https://*.vercel.app` is already a trusted origin. |
 | `INVITE_ONLY` | `true` requires an admin invite. |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_CONTEXT_TOKENS` | Assistant. Omitted, the panel says AI is not connected. |
