@@ -1,10 +1,7 @@
 node_modules
-data/db.json
-data/*.lock
-data/*.tmp
-data/*.sqlite
-data/*.sqlite-*
-data/dev-mailbox.json
+data/
+*.sqlite
+*.sqlite-*
 .env*
 !.env.example
 .eve
